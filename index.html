@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Regulatory RAG Assistant</title>
+  <style>
+    :root{
+      --orange:#f58025;--orange-deep:#c9570a;--orange-soft:#fdeedd;
+      --navy:#0f2d4d;--navy-deep:#0b2340;--blue:#2e5f8f;--link:#1f5c99;
+      --blue-soft:#e8f1fa;--paper:#fff;--ink:#142b46;--muted:#5e7189;
+      --line:#d9e2ec;--shadow-sm:0 2px 6px rgba(15,45,77,.06);--shadow-lg:0 18px 40px rgba(15,45,77,.16);
+    }
+    *{box-sizing:border-box} html{scroll-behavior:smooth}
+    body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+    img{max-width:100%}
+    .top-stripe{height:9px;background:linear-gradient(90deg,var(--orange) 0 35%,var(--navy) 35% 100%)}
+    header{background:#fff;border-bottom:1px solid var(--line);padding:15px clamp(22px,5vw,76px);display:flex;align-items:center;justify-content:space-between;gap:20px}
+    body.on-team header{background:var(--navy);border-bottom:0}
+    .brand{display:flex;align-items:center;gap:18px}
+    .brand img.logo{height:40px;width:auto;display:block}
+    .logo-fallback{font-weight:900;font-size:22px;color:var(--orange-deep);letter-spacing:.5px}
+    .brand-divider{width:1px;height:34px;background:var(--line)}
+    .brand-name{font-weight:800;font-size:21px;color:var(--navy);letter-spacing:.1px}
+    body.on-team .brand-name{color:#fff}
+    .main-nav{display:flex;align-items:center;gap:6px}
+    .main-nav.hidden{display:none}
+    .nav-item{display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:#dbe7f3;font:600 15px/1 inherit;padding:12px 16px;border-radius:8px;cursor:pointer;position:relative}
+    .nav-item:hover{color:#fff;background:rgba(255,255,255,.08)}
+    .nav-item.active{color:#fff}
+    .nav-item.active::after{content:"";position:absolute;left:14px;right:14px;bottom:-15px;height:4px;background:var(--orange);border-radius:3px 3px 0 0}
+    main{max-width:1400px;margin:auto;padding:0 clamp(20px,5vw,76px) 24px}
+    .hidden{display:none!important}
+    :focus-visible{outline:3px solid rgba(245,128,37,.55);outline-offset:2px;border-radius:6px}
+
+    /* ---------- Home hero ---------- */
+    .hero{position:relative;margin:0 calc(50% - 50vw) 0 calc(50% - 50vw);background:linear-gradient(100deg,#edf4fb 0%,#f8fbfe 52%,#e9f2fa 100%);border-bottom:1px solid #e3edf6;overflow:hidden}
+    .hero-inner{max-width:1400px;margin:auto;padding:clamp(30px,4.5vw,58px) clamp(20px,5vw,76px) 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,480px);gap:24px;align-items:end}
+    .chips{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+    .chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;color:var(--blue);font-size:13.5px;font-weight:600;padding:7px 15px;border-radius:999px;box-shadow:var(--shadow-sm)}
+    .chip-ai{background:#eaf3fd;border-color:#cfe2f5;color:#1d4f7c}
+    .chip-ai svg{color:#2e7cd6}
+    .hero h1{margin:0;color:var(--navy);font-size:clamp(30px,3.2vw,44px);line-height:1.12;font-weight:800;letter-spacing:-.5px}
+    .hero-sub{font-size:clamp(16px,1.6vw,19px);color:var(--blue);margin:14px 0 26px;max-width:720px}
+    .feature-row{list-style:none;display:flex;gap:clamp(16px,2vw,30px);flex-wrap:wrap;margin:0 0 34px;padding:0}
+    .feature{display:flex;gap:11px;align-items:center;min-width:198px;flex:1}
+    .feature-icon{width:46px;height:46px;flex:none;border-radius:12px;background:#e3eef9;color:#1d4f7c;display:inline-flex;align-items:center;justify-content:center;align-self:center}
+    .feature-icon svg{display:block;margin:auto}
+    .feature>div{min-width:0}
+    .feature strong{display:block;line-height:1.35;color:var(--navy);font-size:15.5px}
+    .feature div span{display:block;line-height:1.45;color:var(--muted);font-size:13.5px;margin-top:2px}
+    .hero-art{align-self:end;justify-self:end;display:flex;align-items:flex-end}
+    .hero-art img{width:100%;max-width:430px;display:block;filter:drop-shadow(0 24px 30px rgba(15,45,77,.10))}
+
+    /* ---------- Search (home + team) ---------- */
+    .search{display:flex;align-items:center;gap:12px;margin:30px auto 8px;background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:7px 8px 7px 22px;box-shadow:var(--shadow-sm);transition:box-shadow .2s,border-color .2s}
+    .search:focus-within{border-color:var(--orange);box-shadow:0 0 0 4px rgba(245,128,37,.13),var(--shadow-sm)}
+    .search svg{color:var(--muted);flex:none}
+    .search input{flex:1;border:0;outline:0;font:inherit;font-size:16.5px;color:var(--ink);background:transparent;min-width:0}
+    .search input::placeholder{color:#8ea0b5}
+    .search-btn{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--navy);color:#fff;font-weight:700;font-size:15px;padding:13px 28px;border-radius:999px;cursor:pointer;transition:background .18s,transform .18s}
+    .search-btn:hover{background:var(--navy-deep);transform:translateY(-1px)}
+    .search-hint{max-width:1100px;margin:0 auto;color:var(--muted);font-size:12.5px;min-height:18px}
+
+    /* ---------- Explore (home) ---------- */
+    .explore{margin-top:34px}
+    .explore-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap}
+    .explore-head h2{margin:0;color:var(--navy);font-size:clamp(24px,2.6vw,30px);font-weight:800;letter-spacing:-.3px}
+    .explore-head p{margin:7px 0 0;color:var(--muted);font-size:15px}
+    .count{color:var(--muted);font-size:14px;font-weight:600;background:var(--blue-soft);border-radius:999px;padding:6px 14px}
+    .team-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:22px}
+    .team-card{position:relative;display:flex;gap:16px;align-items:stretch;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px 20px 20px;min-height:212px;cursor:pointer;font:inherit;color:var(--navy);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;overflow:hidden}
+    .team-card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--accent)}
+    .team-card:hover,.team-card:focus-visible{transform:translateY(-4px);box-shadow:var(--shadow-lg);border-color:transparent}
+    .accent-orange{--accent:var(--orange);--accent-soft:var(--orange-soft);--icon:var(--orange-deep)}
+    .accent-blue{--accent:#2e6da4;--accent-soft:#e6eff8;--icon:#1d4f7c}
+    .icon-tile{width:58px;height:58px;flex:none;border-radius:14px;background:var(--accent-soft);color:var(--icon);display:inline-flex;align-items:center;justify-content:center;transition:transform .2s ease}
+    .icon-tile svg{display:block;margin:auto}
+    .team-card:hover .icon-tile{transform:scale(1.07) rotate(-4deg)}
+    .team-body{display:flex;flex-direction:column;flex:1;min-width:0}
+    .team-name{font-size:19px;font-weight:800}
+    .team-desc{color:var(--muted);font-size:13.8px;line-height:1.5;margin-top:6px}
+    .team-cta{display:inline-flex;align-items:center;gap:7px;margin-top:auto;padding-top:14px;color:var(--link);font-weight:700;font-size:14.5px}
+    .team-cta svg{transition:transform .18s ease}
+    .team-card:hover .team-cta svg{transform:translateX(4px)}
+    .brand-strip{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:18px;padding:15px 24px;border-radius:14px;background:linear-gradient(90deg,var(--orange) 0%,#e0672a 38%,var(--navy) 100%);color:#fff;box-shadow:var(--shadow-sm)}
+    .brand-strip img{width:36px;height:36px;flex:none;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(11,35,64,.35)}
+    .brand-strip p{margin:0;font-size:17px;line-height:1.3}
+    .brand-strip strong{font-weight:800}
+
+    /* skeletons / empty / toast */
+    .skeleton{position:relative;overflow:hidden;border-radius:14px;min-height:212px;background:#eef3f8;border:1px solid var(--line)}
+    .skeleton::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);animation:shimmer 1.3s infinite}
+    @keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+    .empty-state{grid-column:1/-1;text-align:center;padding:44px 20px;color:var(--muted);background:#fff;border:1.5px dashed var(--line);border-radius:14px}
+    .empty-state button{margin-left:10px;border:0;background:none;color:var(--link);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+    .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,16px);background:var(--navy);color:#fff;padding:12px 22px;border-radius:10px;box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:80;font-size:14px;max-width:90vw}
+    .toast.show{opacity:1;transform:translate(-50%,0)}
+    @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+    .reveal{animation:rise .5s cubic-bezier(.22,.9,.35,1) both}
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+    /* ---------- Team page: hero ---------- */
+    .t-hero{position:relative;margin:0 calc(50% - 50vw) 0 calc(50% - 50vw);background:linear-gradient(100deg,#f2f7fc 0%,#eaf2fa 55%,#dfeaf5 100%);overflow:hidden}
+    .t-hero::after{content:"";position:absolute;right:-140px;bottom:-190px;width:520px;height:520px;background:radial-gradient(circle at 30% 30%,rgba(245,128,37,.16),transparent 62%);transform:rotate(18deg);pointer-events:none}
+    .t-hero-inner{max-width:1400px;margin:auto;padding:clamp(28px,4vw,52px) clamp(20px,5vw,76px) clamp(26px,3.5vw,44px);display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,430px);gap:26px;align-items:center;position:relative}
+    .eyebrow{color:var(--orange-deep);font-weight:800;text-transform:uppercase;letter-spacing:1.4px;font-size:12.5px;margin:0 0 12px}
+    .eyebrow .eyebrow-sep{margin:0 8px;color:#d0925c}
+    .t-hero h1{margin:0;color:var(--navy);font-size:clamp(30px,3.6vw,46px);line-height:1.1;font-weight:800;letter-spacing:-.5px}
+    .t-tagline{font-size:clamp(16px,1.7vw,20px);color:#1d4f7c;margin:12px 0 6px;font-weight:600}
+    .t-sub{color:var(--muted);font-size:14.5px;margin:0 0 22px;max-width:680px}
+    .reports-toolbar{margin-top:30px}
+    .t-search{margin:0;max-width:760px}
+    .t-search .search-btn{background:var(--orange)}
+    .t-search .search-btn:hover{background:var(--orange-deep)}
+    .try-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .try-label{color:var(--muted);font-size:14px}
+    .ask-chip{border:1px solid #c9dcf0;background:#fff;color:#1d4f7c;font:600 13.5px/1 inherit;padding:9px 16px;border-radius:999px;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+    .ask-chip:hover{border-color:var(--orange);background:var(--orange-soft);transform:translateY(-1px)}
+    .t-art{position:relative;justify-self:end;align-self:center}
+    .t-art img{width:100%;max-width:400px;display:block;filter:drop-shadow(0 20px 26px rgba(15,45,77,.12))}
+    .powered{position:relative;display:flex;align-items:center;gap:14px;background:#fff;border-radius:12px;padding:14px 18px;box-shadow:var(--shadow-sm);margin-top:-46px;margin-left:auto;max-width:300px;border-left:4px solid var(--orange)}
+    .powered .ai-badge{width:44px;height:44px;flex:none;border-radius:10px;background:#eaf3fd;color:#1d4f7c;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;letter-spacing:.5px}
+    .powered p{margin:0;font-size:13px;color:var(--muted);line-height:1.35}
+    .powered strong{display:block;color:var(--navy);font-size:15px}
+
+    /* ---------- Team page: architecture ---------- */
+    .arch-section{margin-top:30px}
+    .arch-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow-sm);display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+    .arch-card img{width:100%;max-height:460px;object-fit:contain;display:block;border-radius:8px}
+    .arch-card .missing{padding:34px 16px;text-align:center;color:var(--muted);border:1.5px dashed var(--line);border-radius:10px}
+    .arch-caption{color:var(--muted);font-size:13px;margin:0}
+
+    /* ---------- Team page: reports ---------- */
+    .reports-section{margin-top:36px;scroll-margin-top:20px}
+    .report-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+    .rep-card{position:relative;display:flex;flex-direction:column;gap:0;text-align:left;background:#fff;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:14px;padding:22px 18px 18px;min-height:230px;cursor:pointer;font:inherit;color:var(--navy);transition:transform .18s,box-shadow .18s,border-color .18s;overflow:hidden}
+    .rep-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+    .rep-card.open{border-color:var(--orange);box-shadow:var(--shadow-lg)}
+    .rep-head{display:flex;gap:13px;align-items:center}
+    .rep-head .icon-tile{width:48px;height:48px;border-radius:12px}
+    .rep-head h3{margin:0;font-size:17.5px;font-weight:800;line-height:1.25}
+    .rep-desc{color:var(--muted);font-size:13.5px;line-height:1.5;margin:12px 0 0}
+    .rep-detail{margin-top:12px;padding:12px 14px;background:var(--blue-soft);border-radius:10px;color:var(--ink);font-size:13.5px;line-height:1.5}
+    .rep-detail a{color:var(--orange-deep);font-weight:700;text-decoration:none}
+    .rep-detail a:hover{text-decoration:underline}
+    .rep-detail .loading{color:var(--muted)}
+    .rep-explore{display:inline-flex;align-items:center;gap:7px;margin-top:auto;padding-top:14px;color:var(--orange-deep);font-weight:800;font-size:14.5px;background:none;border:0;cursor:pointer;font-family:inherit}
+    .rep-explore svg{transition:transform .18s}
+    .rep-card:hover .rep-explore svg{transform:translateX(4px)}
+    .rep-card.open .rep-explore span.explore-label::after{content:" less"}
+    .rep-card:not(.open) .rep-explore span.explore-label::after{content:""}
+    .ask-card{background:linear-gradient(135deg,var(--orange) 0%,#e0672a 60%,var(--navy) 130%);border:0;color:#fff}
+    .ask-card .icon-tile{background:rgba(255,255,255,.18);color:#fff}
+    .ask-card h3{color:#fff}
+    .ask-card .rep-desc{color:#ffe4cc}
+    .ask-card .rep-explore{color:#fff}
+    .view-all{display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:var(--link);font:700 14.5px inherit;cursor:pointer;padding:6px 0}
+    .view-all:hover{color:var(--orange-deep)}
+    .no-match{grid-column:1/-1;text-align:center;padding:34px 20px;color:var(--muted);background:#fff;border:1.5px dashed var(--line);border-radius:14px}
+
+    /* ---------- Team page: chat panel ---------- */
+    .chat-panel{margin-top:34px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden}
+    .chat-panel-head{display:flex;align-items:center;gap:12px;padding:16px 22px;background:var(--navy);color:#fff}
+    .chat-panel-head .icon-tile{width:40px;height:40px;background:rgba(255,255,255,.14);color:#ffb170;border-radius:10px}
+    .chat-panel-head h2{margin:0;font-size:17px;flex:1}
+    .chat-close{border:0;background:rgba(255,255,255,.12);color:#fff;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:16px;line-height:1}
+    .chat-close:hover{background:rgba(255,255,255,.24)}
+    .chat-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0}
+    .chat-main{padding:20px 22px;display:flex;flex-direction:column;gap:14px;min-height:280px}
+    .chat-feed{display:grid;gap:12px;align-content:start;max-height:420px;overflow:auto;padding-right:4px}
+    .message{max-width:92%;border-radius:14px;padding:13px 16px;background:#f5f8fb;border:1px solid var(--line);font-size:14.5px;line-height:1.5}
+    .message.assistant{border-left:4px solid var(--orange)}
+    .message.user{margin-left:auto;background:#e9f0f6;border-left:4px solid var(--blue)}
+    .message-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;color:var(--orange-deep);margin-bottom:5px}
+    .message p{margin:0;white-space:pre-wrap}
+    .message a{color:var(--orange-deep);font-weight:700}
+    .typing{display:flex;align-items:center;gap:5px;padding:4px 0}
+    .typing span{width:7px;height:7px;border-radius:50%;background:var(--orange);animation:bounce 1s infinite}
+    .typing span:nth-child(2){animation-delay:.14s}.typing span:nth-child(3){animation-delay:.28s}
+    @keyframes bounce{50%{transform:translateY(-5px);opacity:.45}}
+    .chat-composer{display:flex;gap:10px;align-items:flex-end}
+    .chat-composer textarea{resize:none;min-height:48px;max-height:130px;flex:1;border:1px solid #b9c9d8;border-radius:10px;padding:12px 14px;font:inherit;font-size:14.5px;color:var(--ink);outline:0}
+    .chat-composer textarea:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(245,128,37,.14)}
+    .send{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;background:var(--orange);color:#fff;font-weight:800;padding:13px 22px;cursor:pointer;font:inherit;font-size:14.5px}
+    .send:hover{background:var(--orange-deep)}
+    .send:disabled{opacity:.55;cursor:default}
+    .composer-note{color:var(--muted);font-size:12px;margin:0}
+    .quick-start{border-left:1px solid var(--line);padding:20px;background:#f8fbfe;display:flex;flex-direction:column;gap:10px}
+    .quick-start h3{margin:0 0 2px;color:var(--navy);font-size:15.5px;display:flex;align-items:center;gap:8px}
+    .quick-start h3 svg{color:var(--orange)}
+    .quick-start p.qs-sub{margin:0 0 6px;color:var(--muted);font-size:12.5px}
+    .qs-q{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 13px;font:600 13.5px/1.35 inherit;color:var(--navy);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+    .qs-q:hover{border-color:var(--orange);box-shadow:var(--shadow-sm)}
+    .qs-q svg{flex:none;color:var(--orange-deep)}
+
+    /* ---------- Help modal ---------- */
+    .modal-overlay{position:fixed;inset:0;background:rgba(11,35,64,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:70}
+    .modal{background:#fff;border-radius:16px;max-width:980px;width:100%;max-height:88vh;overflow:auto;box-shadow:var(--shadow-lg);padding:26px clamp(20px,3vw,34px) 30px;position:relative}
+    .modal h2{margin:0 0 4px;color:var(--navy);font-size:22px;display:flex;align-items:center;gap:10px}
+    .modal h2 .icon-tile{width:38px;height:38px;background:var(--orange-soft);color:var(--orange-deep);border-radius:10px}
+    .modal .modal-sub{margin:0 0 22px;color:var(--muted);font-size:14px}
+    .modal-close{position:absolute;top:16px;right:16px;border:0;background:#eef3f8;color:var(--navy);width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:16px}
+    .modal-close:hover{background:var(--orange-soft);color:var(--orange-deep)}
+    .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+    .step{position:relative;padding-top:6px}
+    .step .step-num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--orange);color:#fff;font-weight:800;font-size:13px;margin-bottom:10px}
+    .step .step-icon{display:inline-flex;color:#1d4f7c;margin-bottom:8px}
+    .step h4{margin:0 0 6px;color:var(--navy);font-size:15.5px}
+    .step p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+    .step:not(:last-child)::after{content:"\203A";position:absolute;right:-14px;top:34px;color:#b6c4d3;font-size:22px}
+
+    /* ---------- Footer ---------- */
+    footer{border-top:4px solid var(--navy);background:#fff;margin-top:64px;padding:22px clamp(20px,5vw,76px);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:14px}
+    footer .sep{margin:0 10px;color:#b6c4d3}
+    footer .foot-disclaimer{font-size:12.5px;color:#8ea0b5;margin-top:4px}
+    footer nav a{color:var(--link);text-decoration:none;font-weight:600;margin-left:24px;cursor:pointer}
+    footer nav a:first-child{margin-left:0}
+    footer nav a:hover{color:var(--orange-deep);text-decoration:underline}
+
+    /* ---------- Responsive ---------- */
+    @media(max-width:1180px){.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:repeat(2,1fr)}.step:not(:last-child)::after{display:none}}
+    @media(max-width:1000px){.brand-name{display:none}.brand-divider{display:none}}
+    @media(max-width:950px){
+      .hero-inner,.t-hero-inner{grid-template-columns:1fr}
+      .hero-art{justify-self:center}.hero-art img{max-width:380px}
+      .t-art{justify-self:center}.t-art img{max-width:340px}
+      .powered{margin:-40px auto 0}
+      .chat-body{grid-template-columns:1fr}
+      .quick-start{border-left:0;border-top:1px solid var(--line)}
+    }
+    @media(max-width:650px){
+      header{padding:14px 18px}
+      .brand-name{font-size:18px}
+      main{padding:0 18px 24px}
+      .team-grid,.report-grid{grid-template-columns:1fr}
+      .team-card{min-height:0}
+      .search{padding-left:16px}
+      .search-btn{padding:12px 18px}
+      footer{justify-content:center;text-align:center}
+      .steps{grid-template-columns:1fr}
+      .nav-item{padding:10px 10px;font-size:14px}
+    }
+  </style>
+</head>
+<body>
+  <div class="top-stripe"></div>
+  <header>
+    <div class="brand">
+      <span class="logo-fallback" aria-hidden="true">RAG</span>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-name" id="brandName">Regulatory RAG Assistant</span>
+    </div>
+    <nav class="main-nav hidden" id="teamNav" aria-label="Scope">
+      <button class="nav-item" id="navHome" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+        Home</button>
+      <button class="nav-item active" id="navReports" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>
+        Reports</button>
+      <button class="nav-item" id="navHelp" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.9 2.6c-.8.35-1.2.9-1.2 1.8"/><circle cx="12" cy="17" r=".4" fill="currentColor"/></svg>
+        Help</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ HOME ============ -->
+    <section id="landing">
+      <div class="hero">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <div class="chips">
+              <span class="chip chip-ai"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.1 5.6L20 9.7l-4.4 4 .9 5.9L12 16.8l-4.5 2.8.9-5.9-4.4-4 5.9-2.1z"/></svg>AI-POWERED</span>
+              <span class="chip">Local-first demo</span>
+            </div>
+            <h1>Regulatory RAG Assistant</h1>
+            <p class="hero-sub">Document-grounded answers over regulatory filings, retrieved and generated entirely on your own machine.</p>
+            <ul class="feature-row">
+              <li class="feature">
+                <div class="feature-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></div>
+                <div><strong>Trusted content</strong><span>Powered by your local documents</span></div>
+              </li>
+              <li class="feature">
+                <div class="feature-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg></div>
+                <div><strong>Domain focused</strong><span>Specialized assistants for your needs</span></div>
+              </li>
+              <li class="feature">
+                <div class="feature-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L5 13h5l-1 9 8-11h-5z"/></svg></div>
+                <div><strong>Faster insights</strong><span>Find answers, explore reports, and more</span></div>
+              </li>
+            </ul>
+          </div>
+          
+        </div>
+      </div>
+
+      <form class="search" id="searchForm" role="search">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+        <input id="searchInput" type="search" placeholder="Search assistants or explore by domain&hellip;" aria-label="Search assistants" autocomplete="off">
+        <button class="search-btn" type="submit">Search</button>
+      </form>
+      <p class="search-hint" id="searchHint" aria-live="polite"></p>
+
+      <section class="explore">
+        <div class="explore-head">
+          <div>
+            <h2>Explore our assistants</h2>
+            <p>Choose a scope to explore its reports and ask grounded questions over its local documents.</p>
+          </div>
+          <span class="count" id="teamCount" aria-live="polite">&hellip;</span>
+        </div>
+        <div id="teamGrid" class="team-grid"></div>
+        <div id="brandStrip" class="brand-strip" aria-hidden="true"><p><strong>Cited answers.</strong> No evidence, no answer.</p></div>
+      </section>
+    </section>
+
+    <!-- ============ TEAM VIEW ============ -->
+    <section id="teamView" class="hidden">
+      <div class="t-hero">
+        <div class="t-hero-inner">
+          <div>
+            <p class="eyebrow">Regulatory filings <span class="eyebrow-sep">|</span> <span id="teamEyebrow">Scope</span></p>
+            <h1 id="teamName">Assistant</h1>
+            <p class="t-tagline" id="teamTagline"></p>
+            <p class="t-sub" id="teamSub"></p>
+          </div>
+          <div class="t-art">
+            
+            <div class="powered">
+              <span class="ai-badge" aria-hidden="true">AI</span>
+              <p>Powered by<br><strong id="poweredName">Scope Intelligence</strong><span id="poweredSub">Evidence-backed guidance.</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="arch-section">
+        <div class="arch-card" id="architecture"></div>
+        <p class="arch-caption" id="archCaption">Reference architecture for this assistant&rsquo;s document-grounded workflow.</p>
+      </section>
+
+      <div class="reports-toolbar" id="reportsToolbar">
+        <form class="search t-search" id="reportSearchForm" role="search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+          <input id="reportSearch" type="search" placeholder="Search reports, deliverables, goals&hellip;" aria-label="Search reports" autocomplete="off">
+          <button class="search-btn" type="submit">Search</button>
+        </form>
+        <div class="try-row" id="chipRow" aria-label="Suggested searches"></div>
+      </div>
+
+      <section class="reports-section" id="reportsSection">
+        <div class="explore-head">
+          <div>
+            <h2>Explore reports</h2>
+            <p id="reportsSub">Select a report for its ready-to-use summary, or ask the assistant for grounded guidance.</p>
+          </div>
+          <button class="view-all hidden" id="viewAllBtn" type="button">View all reports &rarr;</button>
+        </div>
+        <div id="reportGrid" class="report-grid"></div>
+      </section>
+
+      <section class="chat-panel hidden" id="chatPanel" aria-label="Assistant chat">
+        <div class="chat-panel-head">
+          <span class="icon-tile" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.4A8 8 0 1 1 21 12z"/></svg></span>
+          <h2 id="chatTitle">Assistant</h2>
+          <button class="chat-close" id="chatClose" type="button" aria-label="Close chat">&#10005;</button>
+        </div>
+        <div class="chat-body">
+          <div class="chat-main">
+            <div id="chatFeed" class="chat-feed" aria-live="polite"></div>
+            <div class="chat-composer">
+              <textarea id="question" placeholder="Ask about this scope&rsquo;s local documents&hellip;" aria-label="Ask a question"></textarea>
+              <button id="send" class="send" type="button">Ask
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+              </button>
+            </div>
+            <p class="composer-note">Answers are grounded only in this scope&rsquo;s local source documents &mdash; a research aid, not legal advice or a filing determination.</p>
+          </div>
+          <aside class="quick-start" id="quickStart">
+            <h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8z"/><path d="M19 15l.9 2.6L22.5 18.5l-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg>Quick Start</h3>
+            <p class="qs-sub">Get started with these popular questions:</p>
+            <div id="qsList" style="display:grid;gap:9px"></div>
+          </aside>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer id="siteFooter">
+    <div>
+      <div>&copy; 2026 Lokesh Chandra <span class="sep">|</span> MIT License</div>
+      <div class="foot-disclaimer" id="footDisclaimer">Assistants provide research support only &mdash; not legal advice or a filing determination.</div>
+    </div>
+    <nav aria-label="Footer">
+      <a data-demo-link>Feedback</a>
+      <a data-demo-link>Privacy</a>
+    </nav>
+  </footer>
+
+  <!-- Help modal -->
+  <div class="modal-overlay hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal">
+      <button class="modal-close" id="helpClose" type="button" aria-label="Close help">&#10005;</button>
+      <h2 id="helpTitle"><span class="icon-tile" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.3 1 2.1h5c0-.8.3-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>How <span id="helpTeamName">this assistant</span> works</h2>
+      <p class="modal-sub">From report selection to trusted, evidence-backed guidance.</p>
+      <div class="steps">
+        <div class="step"><span class="step-num">01</span><span class="step-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></span><h4>Select Report</h4><p>Choose the report or deliverable you need from the scope&rsquo;s catalog.</p></div>
+        <div class="step"><span class="step-num">02</span><span class="step-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c-2-1.5-4.5-2-8-2v15c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V3c-3.5 0-6 .5-8 2z"/><path d="M12 5v15"/></svg></span><h4>Understand</h4><p>Explore summaries, definitions and reporting requirements on each card.</p></div>
+        <div class="step"><span class="step-num">03</span><span class="step-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg></span><h4>Validate</h4><p>Ask the assistant to review rules, relationships and potential reporting issues.</p></div>
+        <div class="step"><span class="step-num">04</span><span class="step-icon" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span><h4>Evidence</h4><p>Trace every answer back to supporting local source documents.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const $=id=>document.getElementById(id);
+    let active=null, reports=[], allTeams=[], chatOpen=false, showAllReports=false, chatSeq=0;
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    let toastTimer=null;
+    function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),4000)}
+
+    async function api(path,opts={}){const r=await fetch(path,opts);if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'Unable to complete this request.');return r.json()}
+
+    /* ---------- icons (inline SVG, offline) ---------- */
+    const I={
+      bank:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5L12 4l9 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 21h18"/></svg>',
+      chart:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M9 20v-6M14 20V8M19 20V4"/></svg>',
+      trend:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>',
+      shield:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v5c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></svg>',
+      coins:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="9" cy="6" rx="6" ry="2.6"/><path d="M3 6v5c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6V6"/><path d="M3 11v5c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6v-5"/><path d="M15 9.2c3 .3 6 1.4 6 2.8v5c0 1.4-2.7 2.6-6 2.6-1.4 0-2.8-.2-3.9-.6"/></svg>',
+      scales:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M8 20h8"/><path d="M12 6H6M12 6h6"/><path d="M6 6l-3 6a3.2 3.2 0 0 0 6 0z"/><path d="M18 6l-3 6a3.2 3.2 0 0 0 6 0z"/></svg>',
+      gear:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>',
+      doc:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>',
+      arrow:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>',
+      chat:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2.4-2.4A8 8 0 1 1 21 12z"/></svg>'
+    };
+    const ICON_MAP={'capital adequacy':'bank','liquidity':'coins','operational risk':'shield',finance:'trend',risk:'shield',treasury:'coins',compliance:'scales',operations:'gear'};
+    const iconFor=name=>I[ICON_MAP[String(name).toLowerCase()]||'shield'];
+    const REPORT_ICONS=[I.doc,I.chart,I.bank,I.trend,I.coins,I.shield];
+
+    /* ---------- home: load + filter (unchanged behaviour) ---------- */
+    function skeleton(){$('teamGrid').innerHTML=Array.from({length:8},()=>'<div class="skeleton" aria-hidden="true"></div>').join('');$('teamCount').textContent='\u2026'}
+
+    function teamCard(t,i,reveal){
+      return '<button class="team-card accent-'+(i%2?'blue':'orange')+(reveal?' reveal':'')+'" style="'+(reveal?'animation-delay:'+i*55+'ms':'')+'" data-id="'+t.id+'" aria-label="Open '+esc(t.name)+' assistant">'
+        +'<span class="icon-tile">'+iconFor(t.name)+'</span>'
+        +'<span class="team-body"><span class="team-name">'+esc(t.name)+'</span>'
+        +'<span class="team-desc">'+esc(t.description||'Open assistant')+'</span>'
+        +'<span class="team-cta">Explore Assistant '+I.arrow+'</span></span></button>'
+    }
+    function renderTeams(teams,reveal){
+      const grid=$('teamGrid');
+      $('brandStrip').classList.toggle('hidden',!!$('searchInput').value.trim());
+      if(!teams.length){
+        grid.innerHTML='<div class="empty-state">No assistants match your search.<button type="button" id="showAll">Show all assistants</button></div>';
+        $('showAll').onclick=()=>{$('searchInput').value='';applyFilter()};
+      }else{
+        grid.innerHTML=teams.map((t,i)=>teamCard(t,i,reveal)).join('');
+        grid.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>openTeam(+b.dataset.id));
+      }
+      $('teamCount').textContent=teams.length+' available';
+    }
+
+    function matchScore(t,q){
+      const name=t.name.toLowerCase(),desc=(t.description||'').toLowerCase();
+      if(name.startsWith(q))return 3;
+      if(name.split(/\s+/).some(w=>w.startsWith(q)))return 2;
+      if(q.length>=2&&name.includes(q))return 1;
+      return desc.includes(q)?0:-1;
+    }
+    function applyFilter(){
+      const q=$('searchInput').value.trim().toLowerCase();
+      let filtered=allTeams;
+      if(q){
+        const scored=allTeams.map(t=>({t,s:matchScore(t,q)})).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s);
+        const nameMatches=scored.filter(x=>x.s>=1);
+        filtered=(nameMatches.length?nameMatches:scored).map(x=>x.t);
+      }
+      renderTeams(filtered,false);
+      const n=filtered.length;
+      $('searchHint').textContent=q&&n?n+' assistant'+(n>1?'s':'')+' '+(n>1?'match':'matches')+' \u201c'+$('searchInput').value.trim()+'\u201d':'';
+      return filtered;
+    }
+
+    async function loadTeams(){
+      skeleton();
+      try{
+        const payload=await api('/api/assistants');
+        allTeams=payload.assistants||payload;
+        renderTeams(allTeams,true);
+      }catch(e){
+        $('teamGrid').innerHTML='<div class="empty-state">Unable to load assistants: '+esc(e.message)+'</div>';
+        $('teamCount').textContent='\u2014';toast('Unable to load assistants: '+e.message);
+      }
+    }
+
+    /* ---------- team view ---------- */
+    const nonKnowMore=()=>reports.filter(r=>!r.is_know_more);
+
+    function renderChips(){
+      const names=nonKnowMore().slice(0,4).map(r=>r.report_name.replace(/\s*[\u2013\u2014-]\s*.*$/,'').trim());
+      $('chipRow').innerHTML='<span class="try-label">Try asking:</span>'+names.map(n=>'<button type="button" class="ask-chip">'+esc(n)+'</button>').join('');
+      $('chipRow').querySelectorAll('.ask-chip').forEach(c=>c.onclick=()=>{$('reportSearch').value=c.textContent;applyReportFilter();$('reportsSection').scrollIntoView({behavior:'smooth'})});
+    }
+
+    function reportCard(r,i,reveal){
+      const detail=r._detail||null;
+      return '<article class="rep-card accent-'+(i%2?'blue':'orange')+(r._open?' open':'')+(reveal?' reveal':'')+'" style="'+(reveal?'animation-delay:'+i*60+'ms':'')+'" data-report="'+r.id+'" tabindex="0" role="button" aria-expanded="'+(!!r._open)+'">'
+        +'<div class="rep-head"><span class="icon-tile">'+(REPORT_ICONS[i%REPORT_ICONS.length])+'</span><h3>'+esc(r.report_name)+'</h3></div>'
+        +'<p class="rep-desc">'+esc((r.description||'Select to learn more.').slice(0,150))+((r.description||'').length>150?'\u2026':'')+'</p>'
+        +(r._open?'<div class="rep-detail">'+(detail?detail.html:'<span class="loading">Loading summary\u2026</span>')+'</div>':'')
+        +'<span class="rep-explore"><span class="explore-label">Explore</span> '+I.arrow+'</span></article>'
+    }
+
+    function matchReports(q){
+      const all=nonKnowMore();
+      if(!q)return all;
+      const scored=all.map(r=>{
+        const name=r.report_name.toLowerCase(),desc=(r.description||'').toLowerCase();
+        let s=-1;
+        if(name.startsWith(q))s=3;
+        else if(name.split(/\s+/).some(w=>w.startsWith(q)))s=q.length===1?0:2;
+        else if(q.length>=2&&name.includes(q))s=1;
+        else if(desc.includes(q))s=0;
+        return{r,s};
+      }).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s);
+      const nameMatches=scored.filter(x=>x.s>=1);
+      return (nameMatches.length?nameMatches:scored).map(x=>x.r);
+    }
+
+    function renderReports(){
+      const grid=$('reportGrid'), q=$('reportSearch').value.trim().toLowerCase();
+      const matching=matchReports(q);
+      const visible=q?matching:(showAllReports?matching:matching.slice(0,4));
+      const askCard='<button class="rep-card ask-card" id="askCard" type="button" aria-label="Open the assistant chat">'
+        +'<div class="rep-head"><span class="icon-tile">'+I.chat+'</span><h3>Ask the '+(active?esc(active.name):'')+' assistant</h3></div>'
+        +'<p class="rep-desc">Can&rsquo;t find it? Get grounded answers from this scope&rsquo;s local source materials.</p>'
+        +'<span class="rep-explore"><span class="explore-label">Start chatting</span> '+I.arrow+'</span></button>';
+      grid.innerHTML=visible.length
+        ?visible.map((r,i)=>reportCard(r,i,false)).join('')+askCard
+        :'<div class="no-match">No reports match \u201c'+esc($('reportSearch').value.trim())+'\u201d. Try the assistant instead \u2014 open the chat below.'+askCard+'</div>';
+      grid.querySelectorAll('[data-report]').forEach(card=>{
+        const toggle=()=>toggleReport(+card.dataset.report);
+        card.onclick=e=>{if(!e.target.closest('a'))toggle()};
+        card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}};
+      });
+      $('askCard').onclick=openChat;
+      $('viewAllBtn').classList.toggle('hidden',q||nonKnowMore().length<=4);
+      $('viewAllBtn').innerHTML=showAllReports?'Show fewer reports \u2191':'View all reports \u2192';
+    }
+
+    async function toggleReport(id){
+      const r=reports.find(x=>x.id===id);if(!r)return;
+      if(r._open){r._open=false;renderReports();return}
+      reports.forEach(x=>x._open=false);r._open=true;renderReports();
+      const card=document.querySelector('[data-report="'+id+'"]');
+      card?.scrollIntoView({behavior:'smooth',block:'nearest'});
+      if(!r._detail){
+        try{
+          const data=(await api('/api/conversation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assistant_id:active.id,report_id:id})})).response;
+          r._detail={html:esc(data.message).replace(/\n/g,'<br>')+(data.url?'<br><br><a href="'+esc(data.url)+'" target="_blank" rel="noopener">Open the public reference \u2197</a>':'')};
+        }catch(e){r._detail={html:esc(e.message)}}
+        if(r._open)renderReports();
+      }
+    }
+
+    function applyReportFilter(){
+      renderReports();
+      const q=$('reportSearch').value.trim();
+      const n=matchReports(q.toLowerCase()).length;
+      if(q)$('reportsSub').textContent=n+' report'+(n===1?'':'s')+' match \u201c'+q+'\u201d';
+      else $('reportsSub').textContent='Select a report for its ready-to-use summary, or ask the assistant for grounded guidance.';
+    }
+
+    /* ---------- chat panel ---------- */
+    function addMessage(text,who='assistant',html=false){
+      const d=document.createElement('article');d.className='message '+who;
+      d.innerHTML='<div class="message-title">'+(who==='user'?'You':esc(active?.name)+' assistant')+'</div><p>'+(html?text:esc(text))+'</p>';
+      $('chatFeed').append(d);$('chatFeed').scrollTop=$('chatFeed').scrollHeight;return d;
+    }
+    function typing(){
+      const d=document.createElement('article');d.className='message assistant';
+      d.innerHTML='<div class="message-title">'+esc(active?.name)+' assistant</div><div class="typing" aria-label="Answer loading"><span></span><span></span><span></span></div>';
+      $('chatFeed').append(d);$('chatFeed').scrollTop=$('chatFeed').scrollHeight;return d;
+    }
+
+    function renderQuickStart(){
+      const qs=nonKnowMore().slice(0,4);
+      $('qsList').innerHTML=qs.map(r=>'<button type="button" class="qs-q" data-q="What is '+esc(r.report_name)+'?"><span>What is '+esc(r.report_name)+'?</span>'+I.arrow+'</button>').join('');
+      $('qsList').querySelectorAll('.qs-q').forEach(b=>b.onclick=()=>{$('question').value=b.dataset.q;send()});
+    }
+
+    function openChat(){
+      if(chatOpen)return;
+      chatOpen=true;chatSeq++;
+      $('chatPanel').classList.remove('hidden');
+      addMessage('Hi, this is '+active.name+' assistant. How can I help you?');
+      renderQuickStart();
+      setTimeout(()=>$('chatPanel').scrollIntoView({behavior:'smooth',block:'start'}),60);
+      setTimeout(()=>$('question').focus(),300);
+    }
+    function closeChat(){
+      chatOpen=false;chatSeq++;
+      $('chatPanel').classList.add('hidden');
+      $('chatFeed').innerHTML='';$('question').value='';
+    }
+
+    async function send(){
+      const q=$('question').value.trim();if(!q||!active||!chatOpen)return;
+      const seq=chatSeq;
+      addMessage(q,'user');$('question').value='';$('send').disabled=true;
+      const t=typing();
+      try{
+        const data=(await api('/api/conversation',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assistant_id:active.id,message:q})})).response;
+        if(seq!==chatSeq)return;
+        t.remove();addMessage(data.message+(data.sources?.length?'\n\nSources: '+data.sources.join(', '):''))
+      }catch(e){if(seq===chatSeq){t.remove();addMessage(e.message)}}
+      finally{if(seq===chatSeq){$('send').disabled=false;$('question').focus()}}
+    }
+
+    /* ---------- navigation ---------- */
+    function showTeam(on){
+      document.body.classList.toggle('on-team',on);
+      
+      $('teamNav').classList.toggle('hidden',!on);
+      $('landing').classList.toggle('hidden',on);
+      $('teamView').classList.toggle('hidden',!on);
+    }
+
+    async function openTeam(id){
+      try{
+        const payload=await api('/api/assistants/'+id);
+        active=payload.assistant||payload;reports=payload.reports||[];
+        showAllReports=false;chatOpen=false;chatSeq++;
+        $('chatPanel').classList.add('hidden');$('chatFeed').innerHTML='';$('question').value='';
+        $('reportSearch').value='';
+        showTeam(true);
+        $('brandName').textContent=active.name;
+        $('teamEyebrow').textContent=active.name;
+        $('teamName').textContent=active.name+' Assistant';
+        $('teamTagline').textContent='Navigate '+active.name.toLowerCase()+' with confidence.';
+        $('teamSub').textContent=active.description||'Intelligent guidance for reports, definitions, validations and reporting evidence.';
+        $('reportSearch').placeholder='Ask '+active.name+' about reports, deliverables, goals\u2026';
+        $('poweredName').textContent=active.name+' Intelligence';
+        $('poweredSub').textContent='Evidence-backed guidance.';
+        $('chatTitle').textContent=active.name+' Assistant';
+        $('helpTeamName').textContent=active.name;
+        $('architecture').innerHTML=active.architecture_path
+          ?'<img src="'+esc(active.architecture_path)+'" alt="'+esc(active.name)+' architecture diagram">'
+          :'<div class="missing">Architecture diagram is not available for this scope.</div>';
+        renderChips();renderReports();
+        window.scrollTo({top:0,behavior:'smooth'})
+      }catch(e){toast(e.message)}
+    }
+
+    function goHome(){
+      active=null;showTeam(false);
+      $('brandName').textContent='Regulatory RAG Assistant';
+      $('searchInput').value='';renderTeams(allTeams,false);
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+    /* ---------- wiring ---------- */
+    $('send').onclick=send;
+    $('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+    $('searchInput').addEventListener('input',applyFilter);
+    $('searchForm').addEventListener('submit',e=>{
+      e.preventDefault();
+      const filtered=applyFilter();
+      if(filtered.length===1)openTeam(filtered[0].id);
+      else if(filtered.length>1)$('teamGrid').querySelector('[data-id]')?.scrollIntoView({behavior:'smooth',block:'center'});
+    });
+    $('reportSearch').addEventListener('input',applyReportFilter);
+    $('reportSearchForm').addEventListener('submit',e=>{e.preventDefault();applyReportFilter();$('reportsSection').scrollIntoView({behavior:'smooth'})});
+    $('viewAllBtn').onclick=()=>{showAllReports=!showAllReports;renderReports()};
+    $('navHome').onclick=goHome;
+    $('navReports').onclick=()=>$('reportsToolbar').scrollIntoView({behavior:'smooth'});
+    $('navHelp').onclick=()=>{$('helpModal').classList.remove('hidden');$('helpClose').focus()};
+    $('helpClose').onclick=()=>$('helpModal').classList.add('hidden');
+    $('helpModal').addEventListener('click',e=>{if(e.target===$('helpModal'))$('helpModal').classList.add('hidden')});
+    $('chatClose').onclick=closeChat;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('helpModal').classList.contains('hidden'))$('helpModal').classList.add('hidden')});
+    document.querySelectorAll('[data-demo-link]').forEach(a=>a.onclick=e=>{e.preventDefault();toast('This is a demonstration link.')});
+    document.querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{if(img.classList.contains('logo')){const s=document.createElement('span');s.className='logo-fallback';s.textContent='RAG';img.replaceWith(s)}else{img.style.display='none'}}));
+    loadTeams();
+  </script>
+</body></html>
